@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import ctypes
+import importlib.machinery
 import os
 import platform
 import runpy
@@ -18,6 +19,8 @@ from numthreads import THREAD_CONTROL_ENV_VARS
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterator
 
+pytest_plugins = ["pytester"]
+
 
 @pytest.fixture(autouse=True)
 def _clean_thread_environment(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -29,6 +32,17 @@ def _clean_thread_environment(monkeypatch: pytest.MonkeyPatch) -> None:
 
 def _thread_settings() -> list[str | None]:
     return [os.environ.get(var) for var in THREAD_CONTROL_ENV_VARS]
+
+
+def test_thread_control_env_vars() -> None:
+    assert THREAD_CONTROL_ENV_VARS == [
+        "OPENBLAS_NUM_THREADS",
+        "MKL_NUM_THREADS",
+        "OMP_NUM_THREADS",
+        "NUMEXPR_NUM_THREADS",
+        "VECLIB_MAXIMUM_THREADS",
+        "NUMBA_NUM_THREADS",
+    ]
 
 
 @pytest.mark.parametrize(
@@ -212,6 +226,12 @@ def test_cli_help(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     monkeypatch.setattr(sys, "argv", ["numthreads"])
+    # Simulate a ZIP launcher, whose default argparse prog includes Python.
+    monkeypatch.setattr(
+        sys.modules["__main__"],
+        "__spec__",
+        importlib.machinery.ModuleSpec("__main__", None),
+    )
     with pytest.raises(SystemExit) as exc:
         numthreads.main()
     assert exc.value.code == 0
@@ -231,22 +251,32 @@ def test_cli_rejects_invalid_counts(
     assert "n must be a positive integer or 'get'" in capsys.readouterr().err
 
 
-def test_pytest_addoption() -> None:
-    parser = Mock(spec=pytest.Parser)
-    numthreads.pytest_addoption(parser)
-    parser.addoption.assert_called_once()
-    args, kwargs = parser.addoption.call_args
-    assert args == ("--numthreads",)
-    assert kwargs["action"] == "store"
-    assert kwargs["type"] is int
-    assert kwargs["default"] is None
-    assert "Numba" in kwargs["help"]
+@pytest.mark.parametrize(
+    ("cli_args", "addopts", "expected"),
+    [
+        (("--numthreads", "2"), "--numthreads 3", "2"),
+        ((), "--numthreads 2", "2"),
+        ((), "", None),
+    ],
+    ids=["cli-overrides-addopts", "addopts", "unset"],
+)
+def test_pytest_sets_threads_before_conftest(
+    pytester: pytest.Pytester,
+    monkeypatch: pytest.MonkeyPatch,
+    cli_args: tuple[str, ...],
+    addopts: str,
+    expected: str | None,
+) -> None:
+    monkeypatch.setenv("PYTEST_DISABLE_PLUGIN_AUTOLOAD", "1")
+    pytester.makeini(f"[pytest]\naddopts = {addopts}")
+    pytester.makeconftest(f"""
+        import os
+        from numthreads import THREAD_CONTROL_ENV_VARS
 
+        counts = {{os.environ.get(var) for var in THREAD_CONTROL_ENV_VARS}}
+        assert counts == {{{expected!r}}}
+    """)
+    pytester.makepyfile("def test_loaded(): pass")
 
-@pytest.mark.parametrize(("option", "expected"), [(None, None), (2, "2")])
-def test_pytest_configure(option: int | None, expected: str | None) -> None:
-    config = Mock(spec=pytest.Config)
-    config.getoption.return_value = option
-    numthreads.pytest_configure(config)
-    config.getoption.assert_called_once_with("--numthreads")
-    assert _thread_settings() == [expected] * len(THREAD_CONTROL_ENV_VARS)
+    result = pytester.runpytest_inprocess("-p", "numthreads", *cli_args)
+    assert result.ret == pytest.ExitCode.OK

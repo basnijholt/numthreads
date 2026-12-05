@@ -107,7 +107,7 @@ with omp_num_threads(4):
     pass
 ```
 
-Use `omp_get_max_threads()` to see the configured upper bound for the next OpenMP parallel region. `omp_get_num_threads()` reports the current region’s thread count (1 outside a parallel region).
+Use `omp_get_max_threads()` to see the configured upper bound for the next OpenMP parallel region. `omp_get_num_threads()` reports the current region's thread count (1 outside a parallel region).
 
 ### Command Line Interface
 
@@ -218,7 +218,7 @@ To use it, make sure `numthreads` is installed. Then, run pytest with the `--num
 pytest --numthreads 1
 ```
 
-This will set the number of threads for OpenBLAS, MKL, OMP, NumExpr, Accelerate, and Numba before running your tests.
+This sets the thread counts for OpenBLAS, MKL, OMP, NumExpr, Accelerate, and Numba before pytest imports its initial `conftest.py` files. You can also put `--numthreads 1` in pytest's `addopts` configuration.
 
 ## :scales: Comparison with threadpoolctl
 

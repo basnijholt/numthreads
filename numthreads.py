@@ -27,6 +27,7 @@ __all__ = [
     "print_current_thread_counts",
     "pytest_addoption",
     "pytest_configure",
+    "pytest_load_initial_conftests",
     "set",
     "set_num_threads",
 ]
@@ -34,22 +35,22 @@ __all__ = [
 __version__ = "0.6.1"
 
 THREAD_CONTROL_ENV_VARS = [
-    "OPENBLAS_NUM_THREADS",  # OpenBLAS
-    "MKL_NUM_THREADS",  # MKL
-    "OMP_NUM_THREADS",  # OMP
-    "NUMEXPR_NUM_THREADS",  # NumExpr
-    "VECLIB_MAXIMUM_THREADS",  # Accelerate
-    "NUMBA_NUM_THREADS",  # Numba
+    "OPENBLAS_NUM_THREADS",
+    "MKL_NUM_THREADS",
+    "OMP_NUM_THREADS",
+    "NUMEXPR_NUM_THREADS",
+    "VECLIB_MAXIMUM_THREADS",
+    "NUMBA_NUM_THREADS",
 ]
 
 
 def set_num_threads(n: int = 1, *, overwrite: bool = True) -> None:
     """Set the number of threads via environment variables.
 
-    - ``"OPENBLAS_NUM_THREADS"`` for OpenBLAS (Open Basic Linear Algebra Subprograms)
+    - ``"OPENBLAS_NUM_THREADS"`` for OpenBLAS
     - ``"MKL_NUM_THREADS"`` for MKL (Intel Math Kernel Library)
     - ``"OMP_NUM_THREADS"`` for OMP (OpenMP)
-    - ``"NUMEXPR_NUM_THREADS"`` for NumExpr (NumPy expression evaluator)
+    - ``"NUMEXPR_NUM_THREADS"`` for NumExpr
     - ``"VECLIB_MAXIMUM_THREADS"`` for Accelerate (macOS)
     - ``"NUMBA_NUM_THREADS"`` for Numba
 
@@ -156,15 +157,9 @@ def omp_num_threads(
     *,
     overwrite: bool = True,
 ) -> Generator[None, None, None]:
-    """Context manager to set and then restore OpenMP thread number settings.
+    """Temporarily set and then restore the OpenMP thread limit.
 
-    Parameters
-    ----------
-    num_threads
-        Number of threads to set in the OpenMP parallel regions.
-    overwrite
-        If false, leave OpenMP untouched.
-
+    With ``overwrite=False``, leave OpenMP untouched.
     """
     if not overwrite:
         yield
@@ -195,7 +190,7 @@ def main() -> None:
         " in your shell to apply these settings."
         " On Windows, in PowerShell, use `Invoke-Expression $(numthreads <number>)`."
     )
-    parser = argparse.ArgumentParser(description=description)
+    parser = argparse.ArgumentParser(prog="numthreads", description=description)
     parser.add_argument(
         "n",
         help="Number of threads to set or use 'get' to display current settings.",
@@ -235,6 +230,13 @@ def pytest_addoption(parser: pytest.Parser) -> None:
 def pytest_configure(config: pytest.Config) -> None:
     """Set the number of threads based on the --numthreads option."""
     numthreads = config.getoption("--numthreads")
+    if numthreads is not None:
+        set_num_threads(numthreads)
+
+
+def pytest_load_initial_conftests(early_config: pytest.Config) -> None:
+    """Set thread counts before pytest imports the initial conftest files."""
+    numthreads = early_config.known_args_namespace.numthreads
     if numthreads is not None:
         set_num_threads(numthreads)
 
