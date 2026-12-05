@@ -6,18 +6,22 @@ on:
       - main
   pull_request:
 
+permissions:
+  contents: write
+
 jobs:
   update_readme:
     runs-on: ubuntu-latest
     steps:
       - name: Check out repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           fetch-depth: 0
 
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: '3.x'
 
@@ -39,15 +43,15 @@ jobs:
           git config --local user.name "github-actions[bot]"
           if git diff --quiet && git diff --staged --quiet; then
             echo "No changes, skipping commit."
-            echo "commit_status=skipped" >> $GITHUB_ENV
+            echo "commit_status=skipped" >> "$GITHUB_ENV"
           else
             git commit -m "Update files from markdown-code-runner"
-            echo "commit_status=committed" >> $GITHUB_ENV
+            echo "commit_status=committed" >> "$GITHUB_ENV"
           fi
 
       - name: Push changes
-        if: env.commit_status == 'committed'
+        if: env.commit_status == 'committed' && (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository)
         uses: ad-m/github-push-action@master
         with:
           github_token: ${{ secrets.GITHUB_TOKEN }}
-          branch: ${{ github.head_ref }}
+          branch: ${{ github.head_ref || github.ref_name }}

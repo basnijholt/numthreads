@@ -1,35 +1,73 @@
 name: pytest
 
-on: [push, pull_request]
+on:
+  pull_request: {}
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
 
 jobs:
   test:
-    runs-on: ubuntu-latest
-
+    runs-on: ${{ matrix.os }}
+    env:
+      UV_PYTHON: ${{ matrix.python-version }}
     strategy:
       fail-fast: false
       matrix:
-        python-version: ["3.8", "3.9", "3.10", "3.11"]
+        os: [ubuntu-latest]
+        python-version: ["3.11", "3.12", "3.13", "3.14", "3.15"]
+        include:
+          - os: macos-latest
+            python-version: "3.15"
+          - os: windows-latest
+            python-version: "3.15"
 
     steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-      - name: Set up Python ${{ matrix.python-version }}
-        uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: ${{ matrix.python-version }}
-      - name: Install uv
-        uses: astral-sh/setup-uv@v5
-      - name: Set up Python virtual environment
-        run: uv venv --python ${{ matrix.python-version }}
-      - name: Install dependencies
-        run: |
-          uv pip install -e ".[test]"
+      - uses: astral-sh/setup-uv@v10.4.2
+      - name: Install test dependencies
+        run: uv sync --locked --extra test
       - name: Run pytest
-        run: uv run pytest
+        run: uv run --no-sync pytest
       - name: Upload coverage to Codecov
-        if: matrix.python-version == '3.11'
-        uses: codecov/codecov-action@v5
+        if: matrix.os == 'ubuntu-latest' && matrix.python-version == '3.15'
+        uses: codecov/codecov-action@v7
+        env:
+          CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
+
+  lint:
+    runs-on: ubuntu-latest
+    env:
+      UV_PYTHON: "3.14"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
-          token: ${{ secrets.CODECOV_TOKEN }}
+          python-version: "3.14"
+      - uses: astral-sh/setup-uv@v10.4.2
+      - name: Lint, check formatting, and type-check
+        run: |
+          uvx ruff@0.17.6 check .
+          uvx ruff@0.17.6 format --check .
+          uvx --with pytest mypy@2.4.1 numthreads.py tests
+          uvx 'privata>=0.10.0' --methods .
+
+  docs:
+    runs-on: ubuntu-latest
+    env:
+      UV_PYTHON: "3.13"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - uses: astral-sh/setup-uv@v10.4.2
+      - name: Install documentation dependencies
+        run: uv sync --locked --extra docs
+      - name: Build documentation
+        run: uv run --no-sync sphinx-build -W -b html docs/source docs/build/html
