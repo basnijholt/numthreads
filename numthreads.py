@@ -32,7 +32,7 @@ __all__ = [
     "set_num_threads",
 ]
 
-__version__ = "0.6.1"
+__version__ = "0.7.0"
 
 THREAD_CONTROL_ENV_VARS = [
     "OPENBLAS_NUM_THREADS",
