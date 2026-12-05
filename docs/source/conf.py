@@ -1,9 +1,9 @@
 """Sphinx configuration file for the numthreads documentation.
 
 Generate the documentation pages from the repository README. Convert GitHub's
-named emojis and alerts for Sphinx, then use the doctoc links to name the pages
-and rewrite internal anchors. Each second-level heading starts a page; the text
-before the first heading becomes the introduction.
+named emojis and alerts for Sphinx, then use the doctoc links to name the pages.
+Each second-level heading starts a page; the text before the first heading
+becomes the introduction.
 """
 
 from __future__ import annotations
@@ -107,15 +107,8 @@ def change_alerts_to_admonitions(input_text: str) -> str:
 
 
 def fix_anchors_with_named_emojis(content: str) -> str:
-    """Drop heading emoji names from doctoc's GitHub-style link targets."""
-    for name in re.findall(r"^#{2,6} :([\w+-]+): ", content, re.MULTILINE):
-        content = content.replace(f"](#{name}-", "](#")
-    return content
-
-
-def normalize_slug(slug: str) -> str:
-    """Normalize a slug."""
-    return "#" + slug[1:].lstrip("-").rstrip("-")
+    """Use clean slugs for installation and comparison without renaming old pages."""
+    return content.replace("](#package-", "](#").replace("](#scales-", "](#")
 
 
 def split_markdown_by_headers(
@@ -132,7 +125,7 @@ def split_markdown_by_headers(
         heading = section[1].strip()
         if "Table of Contents" in heading:
             continue
-        name = normalize_slug(links.get(heading, f"#section_{i}")).lstrip("#")
+        name = links.get(heading, f"#section_{i}").removeprefix("#").strip("-")
         pages[name] = section[0].strip()
     return pages
 
@@ -192,20 +185,14 @@ def process_readme_for_sphinx_docs(readme_path: Path, src_folder: Path) -> None:
     )
     links = extract_toc_links(readme)
     pages = split_markdown_by_headers(readme, links)
-    targets = {
-        slug: f"{name}.md{normalize_slug(slug)}"
-        for name, content in pages.items()
-        for _, heading in _HEADING_RE.findall(content)
-        if (slug := links.get(heading.strip())) is not None
-    }
 
-    for md_file in src_folder.glob("section_*.md"):
+    # Only top-level Markdown files are generated; reference/index.md is handwritten.
+    for md_file in src_folder.glob("*.md"):
         md_file.unlink()
     for name, section in pages.items():
-        content = decrease_header_levels(section)
-        for slug, target in targets.items():
-            content = content.replace(f"({slug})", f"({target})")
-        (src_folder / f"{name}.md").write_text(content, encoding="utf-8")
+        (src_folder / f"{name}.md").write_text(
+            decrease_header_levels(section), encoding="utf-8"
+        )
     write_index_file(src_folder / "index.md", pages)
 
 

@@ -21,7 +21,7 @@ Therefore, it's important to be able to easily set the number of threads used by
 - Context manager support for temporary thread setting in Python code.
 - Cross-platform compatibility (Linux, macOS, Windows).
 - Includes a pytest plugin.
-- Tiny (<7 KB) and dependency-free.
+- Tiny (~7 KB) and dependency-free.
 
 <!-- toc-start -->
 
@@ -222,7 +222,7 @@ This sets the thread counts for OpenBLAS, MKL, OMP, NumExpr, Accelerate, and Num
 
 ## :scales: Comparison with threadpoolctl
 
-`numthreads` sets thread-control environment variables before importing numerical libraries. It also provides a CLI, a pytest plugin, and lightweight OpenMP helpers via `ctypes`, all in a single file under 7 KB with no dependencies. Use it when you control how a script or test suite starts.
+`numthreads` sets thread-control environment variables before importing numerical libraries. It also provides a CLI, a pytest plugin, and lightweight OpenMP helpers via `ctypes`, all in a single ~7 KB file with no dependencies. Use it when you control how a script or test suite starts.
 
 [`threadpoolctl`](https://github.com/joblib/threadpoolctl) discovers already-loaded BLAS and OpenMP shared libraries and inspects or limits their thread pools at runtime through their C APIs. Use it when the libraries are already loaded or you need to inspect their thread pools. The tools complement each other: set defaults at startup with `numthreads`, then inspect or adjust loaded pools with `threadpoolctl`.
 

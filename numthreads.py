@@ -229,6 +229,7 @@ def pytest_addoption(parser: pytest.Parser) -> None:
 
 def pytest_configure(config: pytest.Config) -> None:
     """Set the number of threads based on the --numthreads option."""
+    # Fallback when a conftest loads the plugin via pytest_plugins.
     numthreads = config.getoption("--numthreads")
     if numthreads is not None:
         set_num_threads(numthreads)
