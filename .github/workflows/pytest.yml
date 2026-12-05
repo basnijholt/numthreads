@@ -48,7 +48,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with:
-          python-version: "3.14"
+          python-version: "3.15"
       - uses: astral-sh/setup-uv@v10.4.2
       - name: Lint, check formatting, and type-check
         run: |
@@ -65,7 +65,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with:
-          python-version: "3.13"
+          python-version: "3.15"
       - uses: astral-sh/setup-uv@v10.4.2
       - name: Install documentation dependencies
         run: uv sync --locked --extra docs
