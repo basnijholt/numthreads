@@ -1,28 +1,28 @@
 [build-system]
-requires = ["setuptools>=42", "wheel"]
+requires = ["setuptools>=77.0.3"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "numthreads"
-description = "Set the number of threads for OpenBLAS, MKL, OMP, NumExpr, and Accelerate."
+description = "Set the number of threads for OpenBLAS, MKL, OMP, NumExpr, Accelerate, and Numba."
 dynamic = ["version"]
 authors = [{ name = "Bas Nijholt", email = "bas@nijho.lt" }]
 dependencies = []
-requires-python = ">=3.7"
+requires-python = ">=3.11"
+license = "MIT"
+license-files = ["LICENSE"]
 classifiers = [
     "Development Status :: 4 - Beta",
     "Framework :: Pytest",
     "Intended Audience :: Developers",
-    "License :: OSI Approved :: MIT License",
     "Operating System :: OS Independent",
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3 :: Only",
-    "Programming Language :: Python :: 3.7",
-    "Programming Language :: Python :: 3.8",
-    "Programming Language :: Python :: 3.9",
-    "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Programming Language :: Python :: 3.15",
     "Topic :: Software Development :: Libraries :: Python Modules",
     "Topic :: Software Development :: Testing",
     "Topic :: System :: Hardware :: Symmetric Multi-processing",
@@ -35,10 +35,13 @@ content-type = "text/markdown"
 
 [project.urls]
 Homepage = "https://github.com/basnijholt/numthreads"
+Repository = "https://github.com/basnijholt/numthreads"
+Documentation = "https://numthreads.readthedocs.io/"
+Issues = "https://github.com/basnijholt/numthreads/issues"
 
 [project.optional-dependencies]
 docs = ["myst-parser", "sphinx", "furo", "emoji", "sphinx-autodoc-typehints"]
-test = ["pytest", "pre-commit", "coverage", "pytest-cov", "pytest-mock"]
+test = ["pytest", "pre-commit", "coverage>=7.10", "pytest-cov"]
 
 [project.scripts]
 numthreads = "numthreads:main"
@@ -49,71 +52,51 @@ numthreads = "numthreads"
 [tool.setuptools]
 py-modules = ["numthreads"]
 
-[tool.setuptools.packages.find]
-include = ["numthreads.*", "numthreads"]
-
 [tool.setuptools.dynamic]
 version = { attr = "numthreads.__version__" }
 
 [tool.pytest.ini_options]
 addopts = """
     --cov=numthreads
-    --cov-report term
+    --cov-report term-missing
     --cov-report html
     --cov-report xml
+    --cov-fail-under=100
     -W error
     -vvv
     -p no:numthreads
 """
 
-[tool.coverage.run]
-omit = []
-
-[tool.coverage.report]
-exclude_lines = [
-    "pragma: no cover",
-    "raise NotImplementedError",
-    "if TYPE_CHECKING:",
-    "if __name__ == .__main__.:",
-]
-
-[tool.black]
-line_length = 88
-
 [tool.ruff]
 line-length = 88
-target-version = "py37"
+target-version = "py311"
+
+[tool.ruff.lint]
 select = ["ALL"]
 ignore = [
     "T20",     # flake8-print
-    "ANN101",  # Missing type annotation for {name} in method
-    "S101",    # Use of assert detected
-    "PD901",   # df is a bad variable name. Be kinder to your future self.
-    "ANN401",  # Dynamically typed expressions (typing.Any) are disallowed in {name}
-    "D402",    # First line should not be the function's signature
-    "PLW0603", # Using the global statement to update `X` is discouraged
-    "D401",    # First line of docstring should be in imperative mood
-    "SLF001",  # Private member accessed
-    "PLR0913", # Too many arguments in function definition
-    "TD002",   # Missing author in TODO
+    "COM812",  # trailing commas are handled by ruff format
+    "CPY001",  # licensing is covered by LICENSE
+    "D203",    # use no blank line before class docstrings
+    "D213",    # start multiline docstrings on the first line
+    "D401",    # first line of docstring should be imperative
+    "D402",    # first line should not be the function's signature
 ]
 
-[tool.ruff.per-file-ignores]
-"tests/*" = ["SLF001", "D103", "E501", "PLR2004"]
-"tests/test_examples.py" = ["E501"]
-".github/*" = ["INP001"]
-"example/*" = ["INP001", "D100"]
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["D103", "PLR2004", "S101", "SLF001"]
 "docs/*" = ["INP001", "E501"]
 
-[tool.ruff.mccabe]
+[tool.ruff.lint.mccabe]
 max-complexity = 18
 
 [tool.mypy]
-python_version = "3.7"
+python_version = "3.11"
+strict = true
 
 # Use bump-my-version, e.g., call `bump-my-version bump minor`
 [tool.bumpversion]
-current_version = "0.4.0"
+current_version = "0.6.1"
 commit = true
 commit_args = "--no-verify"
 tag = true

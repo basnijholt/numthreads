@@ -1,7 +1,7 @@
 <img src="https://media.githubusercontent.com/media/basnijholt/nijho.lt/3986f45bae9ea4e834486eab4f7f6963d980c7b6/content/project/numthreads/featured.png" align="right" style="width: 200px;" />
 
 <h1 align="center">numthreads</h1>
-<h3 align="center">Set the number of threads used by OpenBLAS, MKL, OMP, NumExpr, and Accelerate</h3>
+<h3 align="center">Set the number of threads used by OpenBLAS, MKL, OMP, NumExpr, Accelerate, and Numba</h3>
 
 [![PyPI](https://img.shields.io/pypi/v/numthreads.svg)](https://pypi.python.org/pypi/numthreads)
 [![Build Status](https://github.com/basnijholt/numthreads/actions/workflows/pytest.yml/badge.svg)](https://github.com/basnijholt/numthreads/actions/workflows/pytest.yml)
@@ -17,11 +17,11 @@ In some instances, using more threads may actually impede computational efficien
 Therefore, it's important to be able to easily set the number of threads used by these libraries.
 
 - Simple and straightforward command-line interface.
-- Sets thread count for OpenBLAS, MKL, OpenMP, NumExpr, and Accelerate.
+- Sets thread count for OpenBLAS, MKL, OpenMP, NumExpr, Accelerate, and Numba.
 - Context manager support for temporary thread setting in Python code.
 - Cross-platform compatibility (Linux, macOS, Windows).
-- Use as pytest plugin
-- Tiny (≤7KB) and no dependencies.
+- Includes a pytest plugin.
+- Tiny (<7 KB) and dependency-free.
 
 <!-- toc-start -->
 
@@ -38,6 +38,7 @@ Therefore, it's important to be able to easily set the number of threads used by
     - [Windows (PowerShell)](#windows-powershell)
   - [Get the number of threads](#get-the-number-of-threads)
   - [:electric_plug: Using as a pytest Plugin](#electric_plug-using-as-a-pytest-plugin)
+- [:scales: Comparison with threadpoolctl](#scales-comparison-with-threadpoolctl)
 - [:question: Getting Help](#question-getting-help)
 
 <!-- END doctoc generated TOC please keep comment here to allow auto update -->
@@ -105,6 +106,8 @@ with omp_num_threads(4):
     # Your code here will run with the specified number of threads
     pass
 ```
+
+Use `omp_get_max_threads()` to see the configured upper bound for the next OpenMP parallel region. `omp_get_num_threads()` reports the current region’s thread count (1 outside a parallel region).
 
 ### Command Line Interface
 
@@ -189,7 +192,7 @@ Check the `numthreads -h` message for more information:
 ```bash
 usage: numthreads [-h] n
 
-Set the number of threads for OpenBLAS, MKL, OMP, NumExpr, and Accelerate.
+Set thread counts for OpenBLAS, MKL, OMP, NumExpr, Accelerate, and Numba.
 Usage: Run `numthreads <number>` to print the export commands. On Unix-like
 systems (Linux, macOS, WSL), use `eval $(numthreads <number>)` in your shell
 to apply these settings. On Windows, in PowerShell, use `Invoke-Expression
@@ -215,7 +218,13 @@ To use it, make sure `numthreads` is installed. Then, run pytest with the `--num
 pytest --numthreads 1
 ```
 
-This will set the number of threads for OpenBLAS, MKL, OMP, NumExpr, and Accelerate before running your tests.
+This will set the number of threads for OpenBLAS, MKL, OMP, NumExpr, Accelerate, and Numba before running your tests.
+
+## :scales: Comparison with threadpoolctl
+
+`numthreads` sets thread-control environment variables before importing numerical libraries. It also provides a CLI, a pytest plugin, and lightweight OpenMP helpers via `ctypes`, all in a single file under 7 KB with no dependencies. Use it when you control how a script or test suite starts.
+
+[`threadpoolctl`](https://github.com/joblib/threadpoolctl) discovers already-loaded BLAS and OpenMP shared libraries and inspects or limits their thread pools at runtime through their C APIs. Use it when the libraries are already loaded or you need to inspect their thread pools. The tools complement each other: set defaults at startup with `numthreads`, then inspect or adjust loaded pools with `threadpoolctl`.
 
 ## :question: Getting Help
 

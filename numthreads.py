@@ -1,4 +1,4 @@
-"""numthreads: Set the number of threads for OpenBLAS, MKL, OMP, NumExpr, Accelerate, and Numba."""  # noqa: E501
+"""Set thread counts for OpenBLAS, MKL, OpenMP, NumExpr, Accelerate, and Numba."""
 
 from __future__ import annotations
 
@@ -15,6 +15,22 @@ if TYPE_CHECKING:
 
     import pytest
 
+__all__ = [
+    "THREAD_CONTROL_ENV_VARS",
+    "__version__",
+    "main",
+    "num_threads",
+    "omp_get_max_threads",
+    "omp_get_num_threads",
+    "omp_num_threads",
+    "omp_set_num_threads",
+    "print_current_thread_counts",
+    "pytest_addoption",
+    "pytest_configure",
+    "set",
+    "set_num_threads",
+]
+
 __version__ = "0.6.1"
 
 THREAD_CONTROL_ENV_VARS = [
@@ -30,19 +46,15 @@ THREAD_CONTROL_ENV_VARS = [
 def set_num_threads(n: int = 1, *, overwrite: bool = True) -> None:
     """Set the number of threads via environment variables.
 
-    Sets the following environment variables:
-
     - ``"OPENBLAS_NUM_THREADS"`` for OpenBLAS (Open Basic Linear Algebra Subprograms)
     - ``"MKL_NUM_THREADS"`` for MKL (Intel Math Kernel Library)
     - ``"OMP_NUM_THREADS"`` for OMP (OpenMP)
     - ``"NUMEXPR_NUM_THREADS"`` for NumExpr (NumPy expression evaluator)
     - ``"VECLIB_MAXIMUM_THREADS"`` for Accelerate (macOS)
+    - ``"NUMBA_NUM_THREADS"`` for Numba
 
-    Note that setting these environment variables typically needs to be done before
-    importing the relevant libraries. For example, if you want to set the number of
-    threads for NumPy, you should set the environment variables before importing
-    NumPy. When using OMP (OpenMP), you can use the ``omp_set_num_threads`` function
-    to change the number of threads *after* importing the library.
+    Set these variables before importing the relevant libraries, such as NumPy.
+    For OpenMP, use ``omp_set_num_threads`` after import.
 
     Parameters
     ----------
@@ -57,7 +69,6 @@ def set_num_threads(n: int = 1, *, overwrite: bool = True) -> None:
             os.environ[var] = str(n)
 
 
-# Function alias
 set = set_num_threads  # noqa: A001
 
 
@@ -72,7 +83,7 @@ def num_threads(n: int = 1, *, overwrite: bool = True) -> Generator[None, None, 
         yield
     finally:
         for var, value in original_settings.items():
-            if value is None:  # pragma: no cover
+            if value is None:
                 os.environ.pop(var, None)
             else:
                 os.environ[var] = value
@@ -82,29 +93,27 @@ def _load_omp_library() -> ctypes.CDLL:
     """Loads the OpenMP library based on the operating system."""
     system = platform.system()
 
-    if system == "Darwin":  # pragma: no cover
+    if system == "Darwin":
         lib_name = "libomp.dylib"
-    elif system == "Linux":  # pragma: no cover
+    elif system == "Linux":
         lib_name = "libgomp.so.1"
-    elif system == "Windows":  # pragma: no cover
+    elif system == "Windows":
         lib_name = "libiomp5md.dll"
-    else:  # pragma: no cover
+    else:
         msg = f"Unsupported operating system: {system}"
         raise NotImplementedError(msg)
 
     try:
         return ctypes.CDLL(lib_name)
-    except OSError as e:  # pragma: no cover
+    except OSError as e:
         msg = f"Error loading {lib_name}. Make sure OpenMP is installed."
         raise OSError(msg) from e
 
 
 def omp_set_num_threads(num_threads: int, *, overwrite: bool = True) -> None:
-    """Sets the number of threads to be used by OpenMP parallel regions.
+    """Set the thread limit for future OpenMP parallel regions.
 
-    When using OMP (OpenMP), you can use this function to change the number of threads
-    *after* importing the library. This overrides whatever value is set in the
-    ``"OMP_NUM_THREADS"`` environment variable.
+    This overrides ``OMP_NUM_THREADS`` even after the runtime is loaded.
 
     Parameters
     ----------
@@ -112,18 +121,33 @@ def omp_set_num_threads(num_threads: int, *, overwrite: bool = True) -> None:
         Number of threads to set.
     overwrite
         If true, overwrite the existing value.
+
     """
     if overwrite:
         omp_lib = _load_omp_library()
         omp_lib.omp_set_num_threads.argtypes = [ctypes.c_int]
+        omp_lib.omp_set_num_threads.restype = None
         omp_lib.omp_set_num_threads(num_threads)
 
 
+def omp_get_max_threads() -> int:
+    """Return the configured upper bound for the next OpenMP parallel region.
+
+    This value is controlled by ``omp_set_num_threads`` or ``OMP_NUM_THREADS``.
+    """
+    omp_lib = _load_omp_library()
+    omp_lib.omp_get_max_threads.restype = ctypes.c_int
+    return int(omp_lib.omp_get_max_threads())
+
+
 def omp_get_num_threads() -> int:
-    """Returns the number of threads in the current OpenMP parallel region."""
+    """Return the current OpenMP region's thread count (1 outside a region).
+
+    Use ``omp_get_max_threads`` for the configured limit instead.
+    """
     omp_lib = _load_omp_library()
     omp_lib.omp_get_num_threads.restype = ctypes.c_int
-    return omp_lib.omp_get_num_threads()
+    return int(omp_lib.omp_get_num_threads())
 
 
 @contextlib.contextmanager
@@ -139,18 +163,15 @@ def omp_num_threads(
     num_threads
         Number of threads to set in the OpenMP parallel regions.
     overwrite
-        Whether to overwrite existing values.
+        If false, leave OpenMP untouched.
 
-    Examples
-    --------
-    >>> import numpy as np
-    >>> from numthreads import omp_num_threads
-    >>> with omp_num_threads(2):
-    ...     np.ones(10)
-    array([1., 1., 1., 1., 1., 1., 1., 1., 1., 1.])
     """
-    original_num_threads = omp_get_num_threads()
-    omp_set_num_threads(num_threads, overwrite=overwrite)
+    if not overwrite:
+        yield
+        return
+
+    original_num_threads = omp_get_max_threads()
+    omp_set_num_threads(num_threads)
 
     try:
         yield
@@ -165,18 +186,16 @@ def print_current_thread_counts() -> None:
         print(f"{var}: {value}")
 
 
-def main() -> None:  # pragma: no cover
+def main() -> None:
     """Command-line interface."""
     description = (
-        "Set the number of threads for OpenBLAS, MKL, OMP, NumExpr, and Accelerate."
+        "Set thread counts for OpenBLAS, MKL, OMP, NumExpr, Accelerate, and Numba."
         " Usage: Run `numthreads <number>` to print the export commands."
         " On Unix-like systems (Linux, macOS, WSL), use `eval $(numthreads <number>)`"
         " in your shell to apply these settings."
         " On Windows, in PowerShell, use `Invoke-Expression $(numthreads <number>)`."
     )
-    parser = argparse.ArgumentParser(
-        description=description,
-    )
+    parser = argparse.ArgumentParser(description=description)
     parser.add_argument(
         "n",
         help="Number of threads to set or use 'get' to display current settings.",
@@ -187,33 +206,33 @@ def main() -> None:  # pragma: no cover
         print_current_thread_counts()
         return
 
-    n = int(args.n)
-    system = platform.system()
-    if system == "Windows":
-        export_commands = " & ".join(
-            f"$env:{var}='{n}'" for var in THREAD_CONTROL_ENV_VARS
-        )
-        print(f'powershell.exe -Command "{export_commands}"')
-    else:
-        export_commands = " ; ".join(
-            f"export {var}='{n}'" for var in THREAD_CONTROL_ENV_VARS
-        )
-        print(export_commands)
+    invalid_n = "n must be a positive integer or 'get'"
+    try:
+        n = int(args.n)
+    except ValueError:
+        parser.error(invalid_n)
+    if n < 1:
+        parser.error(invalid_n)
+
+    prefix = "$env:" if platform.system() == "Windows" else "export "
+    print(" ; ".join(f"{prefix}{var}='{n}'" for var in THREAD_CONTROL_ENV_VARS))
 
 
-# Pytest Plugin Integration
-def pytest_addoption(parser: pytest.Parser) -> None:  # pragma: no cover
+def pytest_addoption(parser: pytest.Parser) -> None:
     """Add the --numthreads option to the pytest command line."""
     parser.addoption(
         "--numthreads",
         action="store",
-        default=None,  # Default to None, so we don't set unnecessarily
+        default=None,
         type=int,
-        help="Number of threads to set for OpenBLAS, MKL, OMP, NumExpr, and Accelerate",
+        help=(
+            "Number of threads to set for OpenBLAS, MKL, OMP, NumExpr, "
+            "Accelerate, and Numba"
+        ),
     )
 
 
-def pytest_configure(config: pytest.Config) -> None:  # pragma: no cover
+def pytest_configure(config: pytest.Config) -> None:
     """Set the number of threads based on the --numthreads option."""
     numthreads = config.getoption("--numthreads")
     if numthreads is not None:
